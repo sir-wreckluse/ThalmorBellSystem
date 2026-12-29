@@ -88,6 +88,7 @@ class ThalmorBellsBot(commands.Bot):
 
         self.bell_lock = asyncio.Lock()
         self.active_task = None
+        self.last_bell_change = 0
 
     async def setup_hook(self):
         self.add_view(BellPanel(self))
@@ -194,6 +195,16 @@ class ThalmorBellsBot(commands.Bot):
             return
 
         async with self.bell_lock:
+            elapsed = time.monotonic() - self.last_bell_change
+
+            if elapsed < 15:
+                remaining = int(15 - elapsed) + 1
+
+                await interaction.response.send_message(
+                    f"⏳ Please wait {remaining} seconds before switching bells.",
+                    ephemeral=True
+                )
+                return
 
             cleared = await self.clear_active_bell()
 
@@ -233,6 +244,7 @@ class ThalmorBellsBot(commands.Bot):
             )            
 
             state["active_message_id"] = message.id
+            self.last_bell_change = time.monotonic()
             state["active_bell"] = bell_number
             state["expires_at"] = time.time() + duration
             save_state()
